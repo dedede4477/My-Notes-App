@@ -1,10 +1,18 @@
+import { useState, useEffect } from "react";
+import type { Note } from "./types";
+
 function App() {
   const [text, setText] = useState("");
   const [notes, setNotes] = useState<Note[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
   const [showToast, setShowToast] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-   useEffect(() => {
+
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editText, setEditText] = useState("");
+
+  // Hook 1: LOAD (Runs once on mount)
+  useEffect(() => {
     const saved = localStorage.getItem("notes");
     if (saved) {
       setNotes(JSON.parse(saved));
@@ -14,6 +22,7 @@ function App() {
     setIsLoaded(true);
   }, []);
 
+  // Hook 2: SAVE (Runs whenever notes change)
   useEffect(() => {
     if (isLoaded) {
       localStorage.setItem("notes", JSON.stringify(notes));
@@ -22,17 +31,54 @@ function App() {
 
   const addNote = () => {
     if (!text.trim()) return;
-    setNotes([...notes, { id: Date.now(), text: text.trim() }]);
+    setNotes([
+      ...notes,
+      { id: Date.now(), text: text.trim(), createdAt: Date.now() },
+    ]);
     setText("");
   };
+
   const deleteNote = (id: number) => {
     setNotes(notes.filter((note) => note.id !== id));
+  };
+
+  const startEdit = (id: number, currentText: string) => {
+    setEditingId(id);
+    setEditText(currentText);
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditText("");
+  };
+
+  const saveEdit = (id: number) => {
+    if (!editText.trim()) return;
+    setNotes(
+      notes.map((note) =>
+        note.id === id ? { ...note, text: editText.trim() } : note
+      )
+    );
+    setEditingId(null);
+    setEditText("");
   };
 
   const filteredNotes = notes.filter((note) =>
     note.text.toLowerCase().includes(searchQuery.toLowerCase())
   );
-return (
+
+  const getTimeAgo = (timestamp: number) => {
+    const seconds = Math.floor((Date.now() - timestamp) / 1000);
+    if (seconds < 60) return "added just now";
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `added ${minutes} min ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `added ${hours} hr ago`;
+    const days = Math.floor(hours / 24);
+    return `added ${days} day${days > 1 ? "s" : ""} ago`;
+  };
+
+  return (
     <div className="min-h-screen bg-black p-8 flex justify-center items-start text-white relative">
       
       {showToast && (
@@ -95,18 +141,59 @@ return (
             {filteredNotes.map((note) => (
               <li
                 key={note.id}
-                className="flex justify-between items-center bg-gray-800 border border-gray-700 p-4 rounded-xl shadow-sm"
+                className="bg-gray-800 border border-gray-700 p-4 rounded-xl shadow-sm"
               >
-                <span className="text-gray-100 font-medium break-words pr-4">
-                  {note.text}
-                </span>
-                
-                <button
-                  onClick={() => deleteNote(note.id)}
-                  className="bg-red-600 hover:bg-red-500 text-white font-medium px-3 py-2 rounded-lg transition shrink-0 flex items-center justify-center"
-                >
-                  🗑️
-                </button>
+                {editingId === note.id ? (
+                  <div className="flex flex-col gap-3">
+                    <input
+                      type="text"
+                      value={editText}
+                      onChange={(e) => setEditText(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") saveEdit(note.id);
+                        if (e.key === "Escape") cancelEdit();
+                      }}
+                      className="p-2 rounded-lg outline-none bg-gray-700 text-white focus:ring-2 focus:ring-sky-500 border border-gray-600"
+                      autoFocus
+                    />
+                    <div className="flex gap-2 justify-end">
+                      <button
+                        onClick={() => saveEdit(note.id)}
+                        className="bg-green-600 hover:bg-green-500 text-white text-sm font-medium px-3 py-1.5 rounded-lg transition"
+                      >
+                        Save
+                      </button>
+                      <button
+                        onClick={cancelEdit}
+                        className="bg-gray-600 hover:bg-gray-500 text-white text-sm font-medium px-3 py-1.5 rounded-lg transition"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex justify-between items-start">
+                    <div 
+                      className="flex flex-col cursor-pointer group flex-1"
+                      onClick={() => startEdit(note.id, note.text)}
+                      title="Click to edit"
+                    >
+                      <span className="text-gray-100 font-medium break-words group-hover:text-sky-300 transition">
+                        {note.text}
+                      </span>
+                      <span className="text-xs text-sky-400/80 mt-2 font-medium">
+                        {getTimeAgo(note.createdAt)}
+                      </span>
+                    </div>
+                    
+                    <button
+                      onClick={() => deleteNote(note.id)}
+                      className="bg-red-600 hover:bg-red-500 text-white font-medium px-3 py-2 rounded-lg transition shrink-0 flex items-center justify-center ml-4"
+                    >
+                      🗑️
+                    </button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
