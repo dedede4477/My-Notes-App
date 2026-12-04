@@ -25,3 +25,10 @@ function App() {
     setNotes([...notes, { id: Date.now(), text: text.trim() }]);
     setText("");
   };
+  const deleteNote = (id: number) => {
+    setNotes(notes.filter((note) => note.id !== id));
+  };
+
+  const filteredNotes = notes.filter((note) =>
+    note.text.toLowerCase().includes(searchQuery.toLowerCase())
+  );
